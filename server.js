@@ -52,7 +52,7 @@ function challenge(verifier) {
   );
 }
 
-async function tokenRequest(params) {
+
 
                                              async function tokenRequest(params) {
   if (!CLIENT_ID || !CLIENT_SECRET) {
