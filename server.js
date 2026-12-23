@@ -28,6 +28,15 @@ function writeJson(file, data) {
   fs.writeFileSync(file, JSON.stringify(data, null, 2), { mode: 0o600 });
 }
 let tokens = readJson(TOKEN_FILE, null);
+
+if (!tokens && process.env.X_ACCESS_TOKEN) {
+  tokens = {
+    access_token: process.env.X_ACCESS_TOKEN.trim(),
+    refresh_token: (process.env.X_REFRESH_TOKEN || '').trim(),
+    expires_in: 7200,
+    created_at: 0
+  };
+}
 let queue = readJson(QUEUE_FILE, []);
 const pendingAuth = new Map();
 
