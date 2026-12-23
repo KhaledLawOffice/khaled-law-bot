@@ -44,7 +44,16 @@ function callbackUrl() {
 }
 function b64url(buf) { return Buffer.from(buf).toString('base64url'); }
 function randomString(bytes=32) { return b64url(crypto.randomBytes(bytes)); }
-function challenge(verifier) { return b64url(crypto.createHash('sha256').update(verifier).
+function challenge(verifier) {
+  return b64url(
+    crypto.createHash('sha256')
+      .update(verifier)
+      .digest()
+  );
+}
+
+async function tokenRequest(params) {
+
                                              async function tokenRequest(params) {
   if (!CLIENT_ID || !CLIENT_SECRET) {
     throw new Error('Missing Client ID or Client Secret');
