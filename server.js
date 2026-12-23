@@ -175,4 +175,17 @@ cron.schedule('* * * * *', async () => {
   }
 });
 
-app.listen(PORT, () => console.log(`Khaled Law Bot listening on ${PORT}`));
+app.get('/', (req, res) => {
+  res.send(`
+    <html dir="rtl" lang="ar">
+      <head>
+        <meta charset="UTF-8">
+        <title>Khaled Law Bot</title>
+      </head>
+      <body style="font-family:Arial;text-align:center;padding:50px">
+        <h1>مرحباً بك في نظام خالد للمحاماة</h1>
+        <p>البوت يعمل بنجاح</p>
+      </body>
+    </html>
+  `);
+});app.listen(PORT, () => console.log(`Khaled Law Bot listening on ${PORT}`));
