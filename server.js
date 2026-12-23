@@ -11,8 +11,9 @@ app.use(express.static(path.join(__dirname, 'public')));
 
 const PORT = process.env.PORT || 3000;
 const BASE_URL = (process.env.BASE_URL || '').replace(/\/$/, '');
-const CLIENT_ID = process.env.X_CLIENT_ID || '';
-const CLIENT_SECRET = process.env.X_CLIENT_SECRET || '';
+const CLIENT_ID = (process.env.X_CLIENT_ID || '').trim();
+const CLIENT_SECRET = (process.env.X_CLIENT_SECRET || '').trim();
+
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || '';
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 const TOKEN_FILE = path.join(DATA_DIR, 'tokens.json');
@@ -43,34 +44,68 @@ function callbackUrl() {
 }
 function b64url(buf) { return Buffer.from(buf).toString('base64url'); }
 function randomString(bytes=32) { return b64url(crypto.randomBytes(bytes)); }
-function challenge(verifier) { return b64url(crypto.createHash('sha256').update(verifier).digest()); }
-
-async function tokenRequest(params) {
-  const headers = { 'Content-Type': 'application/x-www-form-urlencoded' };
-  if (CLIENT_SECRET) {
-    headers.Authorization = 'Basic ' + Buffer.from(`${CLIENT_ID}:${CLIENT_SECRET}`).toString('base64');
+function challenge(verifier) { return b64url(crypto.createHash('sha256').update(verifier).
+                                             async function tokenRequest(params) {
+  if (!CLIENT_ID || !CLIENT_SECRET) {
+    throw new Error('Missing Client ID or Client Secret');
   }
-  const response = await fetch('https://api.x.com/2/oauth2/token', {
-    method: 'POST', headers, body: new URLSearchParams(params)
-  });
+
+  const auth = Buffer.from(
+    `${CLIENT_ID}:${CLIENT_SECRET}`
+  ).toString('base64');
+
+  const body = new URLSearchParams(params);
+  body.delete('client_id');
+
+  const response = await fetch(
+    'https://api.x.com/2/oauth2/token',
+    {
+      method: 'POST',
+      headers: {
+        'Authorization': `Basic ${auth}`,
+        'Content-Type': 'application/x-www-form-urlencoded'
+      },
+      body: body.toString()
+    }
+  );
+
   const data = await response.json();
-  if (!response.ok) throw new Error(data.error_description || data.error || 'فشل الحصول على رمز X.');
+
+  if (!response.ok) {
+    throw new Error(data.error_description || data.error || 'Token request failed');
+  }
+
   return data;
 }
+
 async function validAccessToken() {
-  if (!tokens?.access_token) throw new Error('اربط حساب X أولاً من زر ربط حساب X.');
-  const expiresAt = (tokens.created_at || 0) + ((tokens.expires_in || 0) * 1000);
-  if (Date.now() < expiresAt - 60000) return tokens.access_token;
-  if (!tokens.refresh_token) throw new Error('انتهت صلاحية الربط. أعد ربط حساب X.');
+  if (!tokens?.access_token) {
+    throw new Error('اربط حساب X أولاً');
+  }
+
+  const expiresAt = tokens.created_at + Number(tokens.expires_in || 7200) * 1000;
+
+  if (Date.now() < expiresAt - 60000) {
+    return tokens.access_token;
+  }
+
+  if (!tokens.refresh_token) {
+    throw new Error('أعد ربط حساب X');
+  }
+
   const refreshed = await tokenRequest({
     grant_type: 'refresh_token',
-    refresh_token: tokens.refresh_token,
-    client_id: CLIENT_ID
+    refresh_token: tokens.refresh_token
   });
-  tokens = { ...refreshed, created_at: Date.now() };
+
+  tokens = { ...tokens, ...refreshed, created_at: Date.now() };
   writeJson(TOKEN_FILE, tokens);
   return tokens.access_token;
-}
+}                      
+
+  
+  
+                 
 async function publish(text) {
   const accessToken = await validAccessToken();
   const response = await fetch('https://api.x.com/2/tweets', {
