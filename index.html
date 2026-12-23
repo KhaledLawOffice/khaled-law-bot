@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>لوحة خالد للمحاماة - X Bot</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101820;color:#f3f4f6;font-family:Arial,sans-serif;padding:22px}
+main{max-width:720px;margin:auto}.card{background:#18232d;border:1px solid #34424d;border-radius:16px;padding:20px;margin:16px 0}
+h1{font-size:24px;margin:8px 0}p,.muted{color:#b9c3cc;line-height:1.7}
+input,textarea,button{font:inherit;width:100%;padding:13px;border-radius:9px;border:1px solid #52616d;margin:8px 0;background:#0f171e;color:white}
+textarea{min-height:125px;resize:vertical}button{background:#b49a61;color:#101820;font-weight:bold;border:0;cursor:pointer}
+button.secondary{background:#273642;color:white;border:1px solid #52616d}
+.row{display:flex;gap:10px}.row>*{flex:1}.status{padding:10px;border-radius:8px;background:#0e171e;margin:10px 0}
+small{color:#aeb8c1}#result{white-space:pre-wrap;line-height:1.7}
+</style></head>
+<body><main>
+<h1>شركة خالد بن فهد العنزي للمحاماة والاستشارات القانونية</h1>
+<p>لوحة إدارة النشر على منصة X</p>
+<div class="card">
+<h3>1. إعداد لوحة التحكم</h3>
+<input id="password" type="password" placeholder="كلمة مرور لوحة التحكم">
+<div class="status" id="status">جارٍ فحص حالة الخدمة...</div>
+<a href="/auth/x"><button class="secondary">ربط حساب X</button></a>
+<small>بعد إعداد بيانات X في Render، اضغط ربط حساب X ووافق على الصلاحيات.</small>
+</div>
+<div class="card">
+<h3>2. نشر تغريدة الآن</h3>
+<textarea id="tweet" maxlength="280" placeholder="اكتب التغريدة القانونية هنا..."></textarea>
+<small id="count">0 / 280</small>
+<button onclick="publishNow()">نشر التغريدة</button>
+</div>
+<div class="card">
+<h3>3. جدولة تغريدة</h3>
+<textarea id="scheduledTweet" maxlength="280" placeholder="نص التغريدة المجدولة..."></textarea>
+<input id="scheduleAt" type="datetime-local">
+<button class="secondary" onclick="scheduleTweet()">إضافة إلى الجدول</button>
+<button class="secondary" onclick="loadQueue()">عرض جدول النشر</button>
+<div id="queue"></div>
+</div>
+<div class="card"><div id="result">ملاحظة: لا يتم نشر أي محتوى تلقائياً إلا بعد إضافته للجدول أو الضغط على نشر التغريدة.</div></div>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+$('tweet').addEventListener('input',()=>$('count').textContent=$('tweet').value.length+' / 280');
+async function api(url,method='GET',body){
+ const r=await fetch(url,{method,headers:{'Content-Type':'application/json','x-admin-password':$('password').value},body:body?JSON.stringify(body):undefined});
+ const d=await r.json().catch(()=>({error:'تعذر قراءة رد الخادم'}));
+ if(!r.ok)throw new Error(d.error||'حدث خطأ');return d;
+}
+async function status(){
+ try{const s=await (await fetch('/api/status')).json();$('status').textContent=`الخدمة تعمل. ربط X: ${s.connected?'متصل':'غير متصل'} — تغريدات مجدولة: ${s.queued}`;}
+ catch{$('status').textContent='تعذر فحص الخدمة.'}
+}
+async function publishNow(){try{const d=await api('/api/publish','POST',{text:$('tweet').value});$('result').textContent='تم النشر بنجاح. رقم التغريدة: '+d.id;$('tweet').value='';$('count').textContent='0 / 280';status();}catch(e){$('result').textContent=e.message}}
+async function scheduleTweet(){try{const d=await api('/api/queue','POST',{text:$('scheduledTweet').value,at:new Date($('scheduleAt').value).toISOString()});$('result').textContent='تمت إضافة التغريدة للجدول.';$('scheduledTweet').value='';loadQueue();status();}catch(e){$('result').textContent=e.message}}
+async function loadQueue(){try{const d=await api('/api/queue');$('queue').innerHTML=d.queue.map(q=>`<p>${q.status} — ${new Date(q.at).toLocaleString('ar-SA')}<br>${q.text}</p>`).join('')||'<p>لا توجد تغريدات مجدولة.</p>';}catch(e){$('result').textContent=e.message}}
+status();
+</script></body></html>

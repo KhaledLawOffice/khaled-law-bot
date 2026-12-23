@@ -1,0 +1,13 @@
+{
+  "name": "khaled-law-bot",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Arabic X publishing dashboard for Khaled Law Office",
+  "main": "server.js",
+  "scripts": { "start": "node server.js" },
+  "engines": { "node": ">=20" },
+  "dependencies": {
+    "express": "^4.21.2",
+    "node-cron": "^3.0.3"
+  }
+}
